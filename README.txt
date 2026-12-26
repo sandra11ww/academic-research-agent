@@ -1,45 +1,41 @@
-RESEARCHDESK — COMPLETE FREE-FIRST PROJECT
-===========================================
+RESEARCHDESK — CLOUD-ASSISTED RESEARCH WORKSPACE
+=================================================
 
-WHAT THIS PROJECT DOES
+WHAT IS NOW CONNECTED
 - Responsive Android-friendly web app / installable PWA.
-- Searches Crossref and OpenAlex scholarly metadata.
-- Saves paper records in this browser.
-- Imports PDFs and extracts selectable text in the browser (PDF.js is loaded from a CDN).
-- Creates structured extraction prompts using the paper's metadata and extracted text.
-- Provides an editable evidence matrix and CSV export.
-- Builds a research-gap analysis prompt from your saved papers and evidence.
-- Thesis drafting workspace with author-year citation insertion and APA-style reference-list draft.
-- Local phrase-overlap review between your draft and imported PDF text.
-- Stores papers, evidence, gap hypotheses and draft in localStorage on the current browser/device.
+- Cloudflare Worker API with D1 project database and Gemini API.
+- Search OpenAlex scholarly metadata and abstracts, saving records to the cloud project.
+- Import a PDF in the browser, extract selectable text with PDF.js, and upload it to a linked cloud paper record.
+- Ask Gemini to analyze collected papers into themes, agreements, disagreements, methods, limitations, evidence entries and candidate research gaps.
+- Generate a working literature-review draft from the stored sources and evidence.
+- Run an ethical citation/originality audit against the papers stored in this project.
+- Local library, evidence matrix, gap hypotheses and draft editor remain available.
 
-IMPORTANT LIMITATIONS — PLEASE READ
-This is a free static web app that can be hosted on GitHub Pages. It does NOT contain a private AI model or a server-side autonomous research agent. The analysis prompts are designed to be copied into an AI assistant you already use. This avoids API keys, subscriptions and unexpected billing, but means AI synthesis is not performed automatically inside this app.
-The app does not bypass paywalls. It can search metadata and read PDFs you lawfully have access to and upload yourself.
-The similarity checker is a basic local exact-phrase overlap aid. It is NOT Turnitin, iThenticate or a plagiarism certificate, and it does not search the web.
-APA references are drafts; verify details against the publisher record and the required APA edition.
-Crossref/OpenAlex availability, abstracts, full-text links and metadata quality vary.
-PDF extraction needs an internet connection to load PDF.js the first time. The app shell can be cached after first visit, but external database search needs internet.
-Your local browser storage can be cleared by browser settings. Export your library JSON regularly. The data is not automatically synced to another phone or browser.
+CONNECT THE CLOUD ENGINE
+1. Open the published ResearchDesk site and go to Overview.
+2. In “Cloud research engine”, leave the API address as https://researchdesk-api.allienkhan12345.workers.dev and the project ID as default-research-project unless you have been given another project ID.
+3. Paste the private ResearchDesk access token into the password field and select “Connect & verify”.
+4. Select “Sync workspace” to load cloud records into this browser.
+5. In Discover papers, search a topic. With the cloud connected, records are saved to the cloud project.
+6. Import a legally obtained, text-readable PDF. Choose the matching cloud paper when prompted so the extracted text is attached to the correct source.
+7. In Research gaps, select “Analyze collected literature with Gemini”.
+8. In Thesis workspace, select “Generate cloud draft”.
+9. In Similarity review, paste a draft and run the cloud citation/originality audit.
 
-INSTALL / DEPLOY ON GITHUB PAGES
-1. Download and unzip ResearchDesk_Complete_Project.zip.
-2. Open your existing GitHub repository for the research assistant.
-3. Choose Add file > Upload files.
-4. Upload the CONTENTS of this folder (not the containing folder) into the repository root.
-5. If GitHub asks, confirm replacing the existing files. Keep the repository name and branch.
-6. Open Settings > Pages. Select Deploy from a branch, branch main, folder /(root), then Save.
-7. Wait for the Pages deployment to finish. Open your existing Pages address.
-8. On Android Chrome: open the site > browser menu ⋮ > Add to Home screen (or Install app, if shown).
+SECURITY
+- The Gemini API key remains a server-side Cloudflare secret; never paste it into the website.
+- The ResearchDesk access token is kept in sessionStorage for the current browser tab/session. Disconnect when finished and do not share it.
+- Do not put confidential or restricted research material into an external AI service unless the research owner/institution permits it.
+- The cloud service receives the paper text you upload and the draft text you submit for analysis.
 
-USE
-- Discover papers: search a topic. Save relevant records.
-- My library: import PDFs. Give the imported PDF its real author/year/title details when you use it in a thesis; the imported filename is only a placeholder.
-- Details: generate a structured extraction prompt and copy it into your chosen AI assistant along with the source text.
-- Evidence matrix: record what the source actually says, including page numbers.
-- Research gaps: build a prompt from your actual saved corpus and evidence; verify proposed gaps with further searches.
-- Thesis workspace: draft, insert author-year citations and create a reference list draft.
-- Similarity review: check possible exact phrase overlaps with imported PDFs only.
+IMPORTANT LIMITATIONS
+- OpenAlex search returns scholarly metadata and abstracts, not guaranteed full-text PDFs. The app does not bypass paywalls.
+- Full-text analysis requires a PDF you lawfully obtained and uploaded. Scanned/image-only PDFs may not yield usable selectable text.
+- Gemini analysis is limited by the papers and text supplied. The app labels abstract-only evidence; it cannot claim to have read a full paper when only an abstract was available.
+- The draft is a working synthesis, not a completed PhD chapter. Check each claim, author, year, DOI, quotation and page reference against the original publication.
+- The originality review compares only against the project's stored abstracts/full text. It is NOT Turnitin or iThenticate and does not search the global web. It cannot certify that work is plagiarism-free.
+- AI-generated gap hypotheses are candidates to verify through further searching, not established research gaps.
+- Publisher terms, copyright and institutional rules still apply. Upload only material you are authorized to use.
 
-PRIVACY
-This is a static client-side app. It does not send your notes, draft or imported PDF text to a ResearchDesk server. Search terms are sent to Crossref/OpenAlex when you search. If you copy prompts to a third-party AI service, that service receives the content you paste. Do not put confidential or sensitive research material into services unless permitted.
+LOCAL WORKSPACE
+The browser still stores the local library, draft and evidence matrix on this device. Export or back up important local work regularly. Cloud records are stored in the connected ResearchDesk D1 project database.
