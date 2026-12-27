@@ -73,7 +73,9 @@
     if(button){button.disabled=true;button.textContent='Processing literature…';}
     let retrieved=0, skipped=0, failed=[];
     try{
-      status('Loading saved papers and checking full-text availability…');
+      status('Checking DOI records for licensed open-access PDF links…');
+      const enrichment=await request('/api/papers/enrich-open-access',{});
+      status('DOI access check: '+enrichment.verifiedOpenAccessPdf+' licensed PDF link(s) found. Loading saved papers…');
       const data=await request('/api/papers/pipeline-list',{});
       const papers=data.papers||[];
       if(!papers.length)throw Error('Search and save papers before running the pipeline.');
