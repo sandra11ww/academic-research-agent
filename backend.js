@@ -30,7 +30,7 @@
     document.getElementById('rdProject').value=projectId();
     document.getElementById('rdConnect').onclick=async()=>{
       const raw=document.getElementById('rdToken').value;
-      const t=raw.replace(/[\\u200B-\\u200D\\uFEFF\\s]/g,'');
+      const t=raw.replace(/[^0-9a-fA-F]/g,'');
       if(!t)return status('Paste your access token first.');
       if(!/^[0-9a-fA-F]{64}$/.test(t)){status('Token field must contain exactly 64 letters/numbers (hex characters). Clear it and use the Copy token button.');return;}
       localStorage.setItem(API_KEY,document.getElementById('rdApiUrl').value.trim()||DEFAULT_API);
