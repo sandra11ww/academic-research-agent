@@ -1,9 +1,9 @@
-/* ResearchDesk cloud backend bridge. API token is kept in sessionStorage only. */
+/* ResearchDesk cloud backend bridge. Access token is stored persistently on this device. */
 (() => {
   const API_KEY='researchdesk_api_url', PROJECT_KEY='researchdesk_project_id', TOKEN_KEY='researchdesk_session_token';
   const DEFAULT_API='https://researchdesk-api.allienkhan12345.workers.dev';
   const apiBase=()=> (localStorage.getItem(API_KEY)||DEFAULT_API).replace(/\/+$/,'');
-  const token=()=>sessionStorage.getItem(TOKEN_KEY)||'';
+  const token=()=>localStorage.getItem(TOKEN_KEY)||sessionStorage.getItem(TOKEN_KEY)||'';
   const projectId=()=>localStorage.getItem(PROJECT_KEY)||'default-research-project';
   const el=(tag,attrs={},html='')=>{const n=document.createElement(tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,v));n.innerHTML=html;return n};
   async function request(path,body=null,method=body?'POST':'GET'){
@@ -22,8 +22,8 @@
       <div class="section-head"><div><h3>Cloud research engine</h3><p>Connect your private ResearchDesk API to search, analyze and draft using Gemini.</p></div><span class="tag">Cloudflare + Gemini</span></div>
       <div class="filter-row"><label>API address<input id="rdApiUrl" value="${DEFAULT_API}" autocomplete="url"></label><label>Project ID<input id="rdProject" value="default-research-project"></label></div>
       <label>Private access token<input id="rdToken" type="password" autocomplete="off" placeholder="Paste your ResearchDesk access token"></label>
-      <div class="row-actions"><button class="btn" id="rdConnect">Connect & verify</button><button class="btn secondary" id="rdSync">Sync workspace</button><button class="btn secondary" id="rdDisconnect">Disconnect</button></div>
-      <p id="rdStatus" class="muted" role="status">Not connected. Your token is kept only for this browser session.</p>
+      <div class="row-actions"><button class="btn" id="rdConnect">Connect & verify</button><button class="btn secondary" id="rdSync">Sync workspace</button><button class="btn secondary" id="rdPipeline">Run full literature pipeline</button><button class="btn secondary" id="rdDisconnect">Disconnect</button></div>
+      <p id="rdStatus" class="muted" role="status">Not connected. After connecting, this device will remember your token.</p>
     `);
     host.insertAdjacentElement('afterend',p);
     document.getElementById('rdApiUrl').value=apiBase();
@@ -35,19 +35,19 @@
       if(!/^[0-9a-fA-F]{64}$/.test(t)){status('Token field must contain exactly 64 letters/numbers (hex characters). Clear it and use the Copy token button.');return;}
       localStorage.setItem(API_KEY,document.getElementById('rdApiUrl').value.trim()||DEFAULT_API);
       localStorage.setItem(PROJECT_KEY,document.getElementById('rdProject').value.trim()||'default-research-project');
-      sessionStorage.setItem(TOKEN_KEY,t);
+      localStorage.setItem(TOKEN_KEY,t);
       try{const d=await request('/api/projects');status('Connected. '+(d.projects||[]).length+' project(s) available.');document.getElementById('rdToken').value='';}
-      catch(e){sessionStorage.removeItem(TOKEN_KEY);status('Connection failed: '+e.message);}
+      catch(e){localStorage.removeItem(TOKEN_KEY);sessionStorage.removeItem(TOKEN_KEY);status('Connection failed: '+e.message);}
     };
     document.getElementById('rdSync').onclick=sync;
-    document.getElementById('rdDisconnect').onclick=()=>{sessionStorage.removeItem(TOKEN_KEY);status('Disconnected.');};
+    document.getElementById('rdDisconnect').onclick=()=>{localStorage.removeItem(TOKEN_KEY);sessionStorage.removeItem(TOKEN_KEY);status('Disconnected.');};
   }
   function status(s){const n=document.getElementById('rdStatus');if(n)n.textContent=s;}
   function requireToken(){if(!token()){throw Error('Connect the cloud research engine from the Overview page first.');}}
   async function sync(){
     try{requireToken();status('Syncing…');const d=await request('/api/projects/data');
       const existing=new Set(state.papers.map(p=>p.apiPaperId).filter(Boolean));
-      (d.papers||[]).forEach(p=>{if(existing.has(p.id))return;let authors=[];try{authors=JSON.parse(p.authors_json||'[]')}catch{};state.papers.push(normPaper({id:'cloud-'+p.id,apiPaperId:p.id,title:p.title,authors:authors.join(', ')||'Author details unavailable',year:p.publication_year,journal:p.journal,doi:p.doi,url:p.source_url,abstract:p.abstract,source:p.source||'OpenAlex'}));});
+      (d.papers||[]).forEach(p=>{if(existing.has(p.id))return;let authors=[],meta={};try{authors=JSON.parse(p.authors_json||'[]')}catch{}try{meta=JSON.parse(p.metadata_json||'{}')}catch{};state.papers.push({...normPaper({id:'cloud-'+p.id,apiPaperId:p.id,title:p.title,authors:authors.join(', ')||'Author details unavailable',year:p.publication_year,journal:p.journal,doi:p.doi,url:p.source_url,abstract:p.abstract,source:p.source||'OpenAlex'}),openAccess:!!meta.isOpenAccess,oaUrl:meta.oaUrl||null});});
       save();renderLibrary();status('Synced '+(d.papers||[]).length+' papers, '+(d.evidence||[]).length+' evidence entries, '+(d.researchGaps||[]).length+' gap hypotheses and '+(d.drafts||[]).length+' drafts.');toast('Cloud workspace synced');
     }catch(e){status('Sync failed: '+e.message);}
   }
@@ -67,9 +67,56 @@
     }catch(e){meta.textContent='Cloud search failed: '+e.message;}
     finally{btn.disabled=false;btn.textContent='Search papers';}
   }
+  async function runPipeline(){
+    requireToken();
+    const button=document.getElementById('rdPipeline');
+    if(button){button.disabled=true;button.textContent='Processing literature…';}
+    let retrieved=0, skipped=0, failed=[];
+    try{
+      status('Loading saved papers and checking full-text availability…');
+      const data=await request('/api/papers/pipeline-list',{});
+      const papers=data.papers||[];
+      if(!papers.length)throw Error('Search and save papers before running the pipeline.');
+      const candidates=papers.filter(p=>!p.extracted&&p.openAccess&&p.oaUrl);
+      skipped=papers.filter(p=>!p.extracted&&(!p.openAccess||!p.oaUrl)).length;
+      for(let i=0;i<candidates.length;i++){
+        const p=candidates[i];
+        status('Downloading and reading open-access PDF '+(i+1)+' of '+candidates.length+': '+p.title);
+        try{
+          if(!window.pdfjsLib)throw Error('PDF reader did not load.');
+          const response=await fetch(apiBase()+'/api/papers/oa-pdf',{method:'POST',headers:{'Authorization':'Bearer '+token(),'Content-Type':'application/json'},body:JSON.stringify({paperId:p.id,projectId:projectId()})});
+          if(!response.ok){let problem={};try{problem=await response.json()}catch{}throw Error(problem.error||('PDF download failed ('+response.status+')'));}
+          const bytes=await response.arrayBuffer();
+          pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          const pdf=await pdfjsLib.getDocument({data:bytes}).promise;
+          let extracted='',pages=Math.min(pdf.numPages,100);
+          for(let pageNo=1;pageNo<=pages;pageNo++){
+            const page=await pdf.getPage(pageNo),content=await page.getTextContent();
+            extracted+='\n[Page '+pageNo+']\n'+content.items.map(item=>item.str).join(' ')+'\n';
+            if(extracted.length>=85000)break;
+          }
+          if(extracted.trim().length<500)throw Error('PDF has too little extractable text; it may be scanned or image-only.');
+          if(pdf.numPages>pages||extracted.length>=85000)extracted+='\n[Extraction note: text limited to the first '+pages+' pages or 85,000 characters.]';
+          await request('/api/papers/fulltext',{paperId:p.id,text:extracted,method:'Automatic open-access PDF download + PDF.js extraction',pageCount:pdf.numPages});
+          retrieved++;
+        }catch(e){failed.push(p.title+': '+e.message);}
+      }
+      status('Full-text retrieval complete. Starting Gemini evidence extraction and literature synthesis…');
+      const analysis=await request('/api/research/analyze',{});
+      const panel=document.getElementById('rdAnalysisResult');
+      if(panel)panel.innerHTML='<h3>Automatic literature analysis</h3><p>Analyzed '+analysis.papersAnalyzed+' papers: '+analysis.fullTextPapers+' full-text and '+analysis.abstractOnlyPapers+' abstract-only.</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(JSON.stringify(analysis.analysis,null,2))+'</pre>';
+      await sync();
+      status('Pipeline complete. PDFs extracted: '+retrieved+'. Papers without accessible PDFs: '+skipped+'. Download/extraction issues: '+failed.length+'. Gemini analyzed '+analysis.papersAnalyzed+' papers.');
+      if(failed.length)console.warn('ResearchDesk PDF processing issues',failed);
+      toast('Pipeline finished: '+retrieved+' PDFs extracted; Gemini analysis saved.');
+      go('gaps');
+    }catch(e){status('Pipeline stopped: '+e.message);toast('Pipeline issue: '+e.message);}
+    finally{if(button){button.disabled=false;button.textContent='Run full literature pipeline';}}
+  }
   function addActions(){
     const gap=document.querySelector('#page-gaps .intro'),toolbar=document.querySelector('#page-writer .writer-toolbar');
     if(gap&&!document.getElementById('rdAnalyze'))gap.append(el('button',{id:'rdAnalyze',class:'btn'},'Analyze collected literature with Gemini'));
+    document.getElementById('rdPipeline')?.addEventListener('click',runPipeline);
     if(toolbar&&!document.getElementById('rdDraft'))toolbar.append(el('button',{id:'rdDraft',class:'btn'},'Generate cloud draft'));
     if(!document.getElementById('rdAnalysisResult'))document.querySelector('#page-gaps .intro')?.insertAdjacentElement('afterend',el('div',{id:'rdAnalysisResult',class:'panel'}));
     document.getElementById('rdAnalyze')?.addEventListener('click',async()=>{
@@ -113,6 +160,6 @@
     document.querySelector('#searchQuery').addEventListener('keydown',e=>{if(e.key==='Enter')cloudSearch()});
     document.querySelector('#pdfInput').onchange=e=>uploadPdf(e.target.files[0]);
     document.querySelector('#runSimilarity').onclick=originality;
-    if(token())status('Session token found. Select Connect & verify to validate the connection.');
+    if(token())status('Saved access token found on this device. You can run the literature pipeline without pasting it again.');
   });
 })();
