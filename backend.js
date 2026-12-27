@@ -3,7 +3,7 @@
   const API_KEY='researchdesk_api_url', PROJECT_KEY='researchdesk_project_id', TOKEN_KEY='researchdesk_session_token';
   const DEFAULT_API='https://researchdesk-api.allienkhan12345.workers.dev';
   const apiBase=()=> (localStorage.getItem(API_KEY)||DEFAULT_API).replace(/\/+$/,'');
-  const token=()=>localStorage.getItem(TOKEN_KEY)||sessionStorage.getItem(TOKEN_KEY)||'';
+  const token=()=>{const t=localStorage.getItem(TOKEN_KEY)||sessionStorage.getItem(TOKEN_KEY)||'';if(t&&!localStorage.getItem(TOKEN_KEY))localStorage.setItem(TOKEN_KEY,t);return t;};
   const projectId=()=>localStorage.getItem(PROJECT_KEY)||'default-research-project';
   const el=(tag,attrs={},html='')=>{const n=document.createElement(tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,v));n.innerHTML=html;return n};
   async function request(path,body=null,method=body?'POST':'GET'){
