@@ -31,6 +31,7 @@
     document.getElementById('rdConnect').onclick=async()=>{
       const t=document.getElementById('rdToken').value.trim();
       if(!t)return status('Paste your access token first.');
+      if(!/^[\\x21-\\x7E]+$/.test(t)){status('Token contains unsupported characters. Paste the plain ASCII token only—without quotes, spaces or labels.');return;}
       localStorage.setItem(API_KEY,document.getElementById('rdApiUrl').value.trim()||DEFAULT_API);
       localStorage.setItem(PROJECT_KEY,document.getElementById('rdProject').value.trim()||'default-research-project');
       sessionStorage.setItem(TOKEN_KEY,t);
