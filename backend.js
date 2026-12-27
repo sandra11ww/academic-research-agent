@@ -29,9 +29,10 @@
     document.getElementById('rdApiUrl').value=apiBase();
     document.getElementById('rdProject').value=projectId();
     document.getElementById('rdConnect').onclick=async()=>{
-      const t=document.getElementById('rdToken').value.trim();
+      const raw=document.getElementById('rdToken').value;
+      const t=raw.replace(/[\\u200B-\\u200D\\uFEFF\\s]/g,'');
       if(!t)return status('Paste your access token first.');
-      if(!/^[\x21-\x7E]+$/.test(t)){status('Token contains unsupported characters. Paste the plain ASCII token only—without quotes, spaces or labels.');return;}
+      if(!/^[0-9a-fA-F]{64}$/.test(t)){status('Token field must contain exactly 64 letters/numbers (hex characters). Clear it and use the Copy token button.');return;}
       localStorage.setItem(API_KEY,document.getElementById('rdApiUrl').value.trim()||DEFAULT_API);
       localStorage.setItem(PROJECT_KEY,document.getElementById('rdProject').value.trim()||'default-research-project');
       sessionStorage.setItem(TOKEN_KEY,t);
